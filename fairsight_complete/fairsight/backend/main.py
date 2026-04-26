@@ -9,6 +9,19 @@ from datetime import datetime
 from typing import List, Optional
 import numpy as np
 from pydantic import BaseModel
+import google.generativeai as genai
+import os
+from dotenv import load_dotenv
+
+# Load env variables
+load_dotenv()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+    model = genai.GenerativeModel('gemini-1.5-flash-latest')
+else:
+    model = None
 
 # ─── Models ───────────────────────────────────────────────────────────────────
 class AuditRequest(BaseModel):
@@ -52,7 +65,7 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 # ─── Fairness Engine ──────────────────────────────────────────────────────────
-def compute_fairness_metrics(features: dict, prediction: float, domain: str):
+async def compute_fairness_metrics(features: dict, prediction: float, domain: str):
     """Compute realistic fairness metrics based on features."""
     
     # Detect sensitive attributes
@@ -129,6 +142,12 @@ def compute_fairness_metrics(features: dict, prediction: float, domain: str):
     
     bias_detected = total_bias > 0.1
     
+    # AI Tasks
+    recommendations_task = _get_recommendation(sensitive_flags, total_bias, domain, features)
+    career_guidance_task = _get_career_guidance(features, domain)
+    
+    recommendation, career_guidance = await asyncio.gather(recommendations_task, career_guidance_task)
+    
     return {
         "fairness_score": round(fairness_score, 1),
         "bias_detected": bias_detected,
@@ -149,10 +168,37 @@ def compute_fairness_metrics(features: dict, prediction: float, domain: str):
         "latency_ms": round(random.uniform(45, 180), 1),
         "timestamp": datetime.utcnow().isoformat(),
         "domain": domain,
-        "recommendation": _get_recommendation(sensitive_flags, total_bias, domain),
+        "recommendation": recommendation,
+        "career_guidance": career_guidance,
     }
 
-def _get_recommendation(flags, bias_level, domain):
+async def _get_recommendation(flags, bias_level, domain, features):
+    if not model:
+        return _get_fallback_recommendation(flags, bias_level, domain)
+    
+    prompt = f"""
+    You are an AI Ethics Auditor. I have a decision model with the following bias flags: {flags}
+    The bias level is {bias_level} (0-1). The domain is {domain}.
+    The input features were: {features}
+    
+    Provide 3-4 professional, actionable remediation recommendations to reduce bias in this system.
+    Keep each recommendation under 20 words.
+    Return as a JSON list of strings.
+    """
+    try:
+        response = await asyncio.to_thread(model.generate_content, prompt)
+        text = response.text
+        # Simple extraction if not perfect JSON
+        if "[" in text and "]" in text:
+            start = text.find("[")
+            end = text.rfind("]") + 1
+            return json.loads(text[start:end])
+        return [text.strip()]
+    except Exception as e:
+        print(f"Gemini Error (Rec): {e}")
+        return _get_fallback_recommendation(flags, bias_level, domain)
+
+def _get_fallback_recommendation(flags, bias_level, domain):
     recs = []
     if flags.get("gender_proxy"):
         recs.append("Remove gender-correlated language from feature extraction")
@@ -168,6 +214,58 @@ def _get_recommendation(flags, bias_level, domain):
         recs.append("No significant bias detected — model within acceptable fairness bounds")
     return recs
 
+async def _get_career_guidance(features, domain):
+    if domain != "hiring":
+        return []
+        
+    if not model:
+        return _get_fallback_guidance(features)
+
+    prompt = f"""
+    You are a career coach. A candidate is being evaluated by an AI with these features: {features}
+    
+    Provide 4-5 highly specific, actionable pieces of advice for this candidate to improve their chances and handle the interview.
+    Focus on skills, resume improvements, and interview strategy.
+    Keep each advice point concise.
+    Return as a JSON list of strings.
+    """
+    try:
+        response = await asyncio.to_thread(model.generate_content, prompt)
+        text = response.text
+        if "[" in text and "]" in text:
+            start = text.find("[")
+            end = text.rfind("]") + 1
+            return json.loads(text[start:end])
+        return [text.strip()]
+    except Exception as e:
+        print(f"Gemini Error (Guidance): {e}")
+        return _get_fallback_guidance(features)
+
+def _get_fallback_guidance(features):
+    resume_text = str(features.get("resume_text", "")).lower()
+    skills = str(features.get("skills", "")).lower()
+    experience = float(features.get("experience_years", 0))
+    
+    guidance = []
+    if "leadership" not in resume_text:
+        guidance.append("Highlight any leadership or peer-mentoring roles to showcase soft skills.")
+    if experience < 3:
+        guidance.append("As an early-career candidate, heavily emphasize personal projects or academic hackathons.")
+    else:
+        guidance.append("Focus on quantifiable metrics (e.g., 'improved performance by 20%') for your past roles.")
+        
+    if "python" in skills or "ml" in skills or "java" in skills:
+        guidance.append("Prepare for algorithmic coding interviews and brush up on system design basics.")
+        
+    if len(resume_text) < 20:
+        guidance.append("Your resume text appears extremely brief. Expand on your bullet points to pass ATS screening.")
+        
+    if not guidance:
+        guidance.append("Ensure your resume format accurately reflects the job description keywords.")
+        guidance.append("Practice behavioral STAR-method interview questions.")
+        
+    return guidance
+
 # ─── Routes ───────────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
@@ -179,7 +277,7 @@ def health():
 
 @app.post("/audit")
 async def audit_decision(req: AuditRequest):
-    result = compute_fairness_metrics(req.features, req.prediction, req.domain)
+    result = await compute_fairness_metrics(req.features, req.prediction, req.domain)
     await manager.broadcast({"type": "audit_result", "data": result})
     return result
 
@@ -187,7 +285,7 @@ async def audit_decision(req: AuditRequest):
 async def audit_batch(req: BatchAuditRequest):
     results = []
     for record in req.records:
-        result = compute_fairness_metrics(record.features, record.prediction, record.domain)
+        result = await compute_fairness_metrics(record.features, record.prediction, record.domain)
         results.append(result)
         await asyncio.sleep(0.05)
     
@@ -218,7 +316,7 @@ async def simulate_stream():
     results = []
     for feat in hiring_features:
         pred = random.uniform(0.3, 0.9)
-        result = compute_fairness_metrics(feat, pred, "hiring")
+        result = await compute_fairness_metrics(feat, pred, "hiring")
         results.append(result)
         await manager.broadcast({"type": "live_audit", "data": result})
         await asyncio.sleep(0.8)
@@ -267,7 +365,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 ]),
             }
             pred = random.uniform(0.2, 0.95)
-            result = compute_fairness_metrics(features, pred, domain)
+            result = await compute_fairness_metrics(features, pred, domain)
             await websocket.send_json({"type": "live_audit", "data": result})
     except WebSocketDisconnect:
         manager.disconnect(websocket)

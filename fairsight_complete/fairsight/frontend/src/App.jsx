@@ -11,6 +11,8 @@ import {
 import { useLiveFeed, useApi, useStats } from './hooks/useApi.js'
 import { AuthProvider, useAuth } from './contexts/AuthContext.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
+import OnboardingTour from './components/OnboardingTour.jsx'
+import CareerCoach from './components/CareerCoach.jsx'
 
 // ── Custom Tooltip ────────────────────────────────────────────────────────────
 const ChartTooltip = ({ active, payload, label }) => {
@@ -32,12 +34,13 @@ function Sidebar({ activeTab, setTab }) {
     { id: 'dashboard', icon: '◈', label: 'Dashboard' },
     { id: 'live',      icon: '◉', label: 'Live Feed' },
     { id: 'audit',     icon: '◎', label: 'Audit Tool' },
+    { id: 'career',    icon: '🚀', label: 'Career Coach', badge: 'NEW' },
     { id: 'analytics', icon: '◇', label: 'Analytics' },
     { id: 'demo',      icon: '◆', label: 'Demo Mode' },
   ]
 
   return (
-    <div className="glass-panel flex flex-col h-full w-56 shrink-0 border-r border-border py-6 px-4">
+    <div id="tour-sidebar" className="glass-panel flex flex-col h-full w-56 shrink-0 border-r border-border py-6 px-4">
       {/* Logo */}
       <div className="mb-8 px-2">
         <div className="text-accent font-display text-xl font-bold tracking-tight glow-cyan">
@@ -59,7 +62,12 @@ function Sidebar({ activeTab, setTab }) {
             }`}
           >
             <span className="text-lg leading-none">{t.icon}</span>
-            <span className="text-xs font-mono uppercase tracking-wider">{t.label}</span>
+            <span className="text-xs font-mono uppercase tracking-wider flex-1">{t.label}</span>
+            {t.badge && (
+              <span className="bg-[#ff6b35] text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full shadow-[0_0_8px_#ff6b3566]">
+                {t.badge}
+              </span>
+            )}
           </button>
         ))}
       </nav>
@@ -67,9 +75,17 @@ function Sidebar({ activeTab, setTab }) {
       {/* Footer */}
       <div className="mt-auto px-2 pt-4 border-t border-border">
         {currentUser && (
-          <button onClick={logout} className="w-full text-left text-xs mb-3 text-danger/80 hover:text-danger font-mono transition-colors">
-            ← Logout ({currentUser.email?.split('@')[0]})
-          </button>
+          <div className="space-y-3 mb-4">
+            <button 
+              onClick={() => window.dispatchEvent(new CustomEvent('start-fairsight-tour'))}
+              className="w-full text-left text-[10px] text-accent/70 hover:text-accent font-mono transition-colors flex items-center gap-2"
+            >
+              ✦ Replay guided tour
+            </button>
+            <button onClick={logout} className="w-full text-left text-xs text-danger/80 hover:text-danger font-mono transition-colors">
+              ← Logout ({currentUser.email?.split('@')[0]})
+            </button>
+          </div>
         )}
         <div className="text-xs text-muted font-mono">
           <div>EU AI Act Ready</div>
@@ -90,7 +106,7 @@ function DashboardHome({ liveStats, events, statsData }) {
   return (
     <div className="space-y-6 page-enter">
       {/* KPI row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div id="tour-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard label="Audits Today" value={<AnimCounter value={statsData?.total_audits_today || liveStats.total} />}
           color="#00e5ff" icon="◈" delta={4.2} />
         <MetricCard label="Bias Caught" value={<AnimCounter value={statsData?.bias_caught_today || liveStats.biased} />}
@@ -103,7 +119,7 @@ function DashboardHome({ liveStats, events, statsData }) {
       {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Fairness trend */}
-        <div className="glass-panel p-4">
+        <div id="tour-trend" className="glass-panel p-4">
           <div className="text-xs text-muted font-mono uppercase tracking-wider mb-4">
             Fairness Score — 24h trend
           </div>
@@ -127,7 +143,7 @@ function DashboardHome({ liveStats, events, statsData }) {
         </div>
 
         {/* Bias type breakdown */}
-        <div className="glass-panel p-4">
+        <div id="tour-bias-types" className="glass-panel p-4">
           <div className="text-xs text-muted font-mono uppercase tracking-wider mb-4">
             Bias Type Distribution
           </div>
@@ -150,7 +166,7 @@ function DashboardHome({ liveStats, events, statsData }) {
       </div>
 
       {/* Recent events */}
-      <div className="glass-panel p-4">
+      <div id="tour-recent" className="glass-panel p-4">
         <div className="flex items-center justify-between mb-4">
           <span className="text-xs text-muted font-mono uppercase tracking-wider">Recent Audits</span>
           <span className="text-xs text-accent font-mono">{events.length} events</span>
@@ -178,7 +194,7 @@ function LiveFeedPanel({ events, connected }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 page-enter">
       {/* Event list */}
-      <div className="glass-panel p-4">
+      <div id="tour-feed-stream" className="glass-panel p-4">
         <div className="flex items-center justify-between mb-4">
           <span className="text-xs text-muted font-mono uppercase tracking-wider">Live Decision Stream</span>
           <StatusIndicator connected={connected} />
@@ -199,7 +215,7 @@ function LiveFeedPanel({ events, connected }) {
       </div>
 
       {/* Detail panel */}
-      <div className="space-y-4">
+      <div id="tour-feed-details" className="space-y-4">
         {current ? (
           <>
             <div className="glass-panel p-4">
@@ -312,7 +328,7 @@ function AuditTool() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 page-enter">
       {/* Input form */}
-      <div className="glass-panel p-6">
+      <div id="tour-audit-form" className="glass-panel p-6">
         <div className="text-xs text-muted font-mono uppercase tracking-wider mb-5">
           Audit a Decision
         </div>
@@ -356,7 +372,7 @@ function AuditTool() {
       </div>
 
       {/* Results */}
-      <div className="space-y-4">
+      <div id="tour-audit-result" className="space-y-4">
         {result ? (
           <>
             <div className="glass-panel p-5">
@@ -397,6 +413,28 @@ function AuditTool() {
               <div className="text-xs text-muted font-mono uppercase tracking-wider mb-3">Fairness Metrics</div>
               <MetricsTable metrics={result.metrics} />
             </div>
+
+            {/* NEW: Career Guidance Panel */}
+            {result.career_guidance && result.career_guidance.length > 0 && (
+              <div className="glass-panel p-5 bg-gradient-to-br from-[#002f3a] to-panel">
+                <div className="text-xs text-neon font-mono uppercase tracking-wider mb-3">
+                  🚀 Interview & Career Guidance
+                </div>
+                <div className="text-sm font-body text-soft mb-3">
+                  Based on the resume and profile analysis, here are tailored instructions to help crack this position:
+                </div>
+                <ul className="space-y-3">
+                  {result.career_guidance.map((tip, i) => (
+                    <li key={i} className="flex gap-3 text-sm font-body text-[#e2e8f0]">
+                      <span className="text-neon/70 shrink-0 border border-neon/30 bg-neon/10 rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                        {i + 1}
+                      </span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="glass-panel p-5">
               <div className="text-xs text-muted font-mono uppercase tracking-wider mb-3">
@@ -445,7 +483,7 @@ function Analytics({ events }) {
 
   return (
     <div className="space-y-4 page-enter">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div id="tour-analytics-charts" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="glass-panel p-4">
           <div className="text-xs text-muted font-mono uppercase tracking-wider mb-4">
             Score Correction Impact
@@ -589,7 +627,7 @@ function DemoMode() {
         <div className="text-xs text-soft font-body mb-5">
           Real-world bias scenarios modeled after documented AI failures. Click to run the audit.
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div id="tour-demo-grid" className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {demos.map((demo, i) => (
             <motion.div
               key={i}
@@ -667,10 +705,37 @@ function DemoMode() {
 
 // ── Main App ──────────────────────────────────────────────────────────────────
 function MainLayout() {
+  const { currentUser } = useAuth()
   const [activeTab, setTab] = useState('dashboard')
   const { events, connected, stats: liveStats } = useLiveFeed()
   const { data: statsData } = useStats()
-  const { currentUser } = useAuth()
+  
+  // State for Onboarding Guide
+  const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      const tourDone = localStorage.getItem(`fairsight_onboarding_done_${currentUser.uid}`);
+      if (!tourDone) {
+        // Small delay to ensure the dashboard UI has stabilized
+        const timer = setTimeout(() => setShowGuide(true), 1500);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [currentUser]);
+
+  const dismissGuide = () => {
+    if (currentUser) {
+      localStorage.setItem(`fairsight_onboarding_done_${currentUser.uid}`, 'true');
+    }
+    setShowGuide(false);
+  };
+
+  useEffect(() => {
+    const handleStartTour = () => setShowGuide(true);
+    window.addEventListener('start-fairsight-tour', handleStartTour);
+    return () => window.removeEventListener('start-fairsight-tour', handleStartTour);
+  }, []);
 
   if (!currentUser) {
     return <AuthScreen />
@@ -679,6 +744,10 @@ function MainLayout() {
   return (
     <div className="flex h-screen overflow-hidden relative">
       <div className="relative z-10 flex w-full h-full">
+        <AnimatePresence>
+          {showGuide && <OnboardingTour onDismiss={dismissGuide} onTabChange={setTab} />}
+        </AnimatePresence>
+        
         <Sidebar activeTab={activeTab} setTab={setTab} />
 
         {/* Main content */}
@@ -690,6 +759,13 @@ function MainLayout() {
               <div className="text-xs text-muted font-mono">FairSight · Responsible AI Platform</div>
             </div>
             <div className="flex items-center gap-4">
+              <button 
+                onClick={() => window.dispatchEvent(new CustomEvent('start-fairsight-tour'))}
+                className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted hover:text-accent hover:border-accent transition-all font-mono text-sm"
+                title="Help & Tour"
+              >
+                ?
+              </button>
               <StatusIndicator connected={connected} />
               <div className="text-xs font-mono text-muted">
                 {new Date().toLocaleTimeString()}
@@ -705,6 +781,7 @@ function MainLayout() {
                 {activeTab === 'dashboard' && <DashboardHome liveStats={liveStats} events={events} statsData={statsData} />}
                 {activeTab === 'live' && <LiveFeedPanel events={events} connected={connected} />}
                 {activeTab === 'audit' && <AuditTool />}
+                {activeTab === 'career' && <CareerCoach />}
                 {activeTab === 'analytics' && <Analytics events={events} />}
                 {activeTab === 'demo' && <DemoMode />}
               </motion.div>

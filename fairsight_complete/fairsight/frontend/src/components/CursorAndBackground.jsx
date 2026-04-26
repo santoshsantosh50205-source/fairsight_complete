@@ -205,14 +205,14 @@ export default function CursorAndBackground() {
       <canvas ref={canvasRef} id="bg-canvas" />
 
       {/* Background mesh orbs */}
-      <div className="bg-mesh">
+      <div className="bg-mesh pointer-events-none">
         <div className="bg-mesh-orb" style={{ width: 600, height: 600, top: '-20%', left: '-10%', background: '#00e5ff', '--duration': '25s' }} />
         <div className="bg-mesh-orb" style={{ width: 500, height: 500, bottom: '-20%', right: '-10%', background: '#39ff14', '--duration': '32s' }} />
         <div className="bg-mesh-orb" style={{ width: 400, height: 400, top: '40%', left: '40%', background: '#ff6b35', '--duration': '18s' }} />
       </div>
 
       {/* Noise grain overlay */}
-      <div className="noise-overlay" />
+      <div className="noise-overlay pointer-events-none" />
 
       {/* Cursor elements */}
       <div ref={dotRef} className="cursor-dot" />

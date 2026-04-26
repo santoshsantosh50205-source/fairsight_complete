@@ -37,13 +37,13 @@ if not exist node_modules (
 )
 
 start /B npm run dev
-echo   Frontend started ^-^> http://localhost:5174
+echo   Frontend started ^-^> http://localhost:5175
 cd ..
 
 echo.
 echo  ==========================================
 echo   FairSight is running!
-echo   Dashboard ^-^> http://localhost:5174
+echo   Dashboard ^-^> http://localhost:5175
 echo   API Docs  ^-^> http://localhost:8000/docs
 echo  ==========================================
 echo.
